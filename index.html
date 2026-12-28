@@ -184,13 +184,13 @@ function music(){
 let vw=400,vh=600,dpr=1,sc=1,camY=0,shake=0,stop=0,time=0,mode='menu',msg='',sub='',msgT=0,flash=0,slow=0,bossIn=0;
 let hero=null,stack=[],bottom=600,sv=0,total=1,parts=[],shards=[],ring=0,wave=1,score=0,earned=0,combo=0,comboT=0,slam=0,up=null,diff='normal',tier=0;
 const keys={},D=()=>DIFF[diff],wi=()=>Math.floor((wave-1)/3)%6,blade=()=>SWORDS[up?up.sword:0];
-const baseUp=()=>({dmg:10+save.force*2,max:D().l+save.vie+sk('coeur'),chance:sk('chance'),jump:630,parry:.2+(SHIELDS[save.bouclier].par||0),gain:3+save.energie,jumps:1+sk('envol'),sword:save.arme,bou:save.bouclier});
+const baseUp=()=>({dmg:10+save.force*2+save.ren*4,max:D().l+save.vie+sk('coeur'),chance:sk('chance'),jump:630,parry:.2+(SHIELDS[save.bouclier].par||0),gain:3+save.energie,jumps:1+sk('envol'),sword:save.arme,bou:save.bouclier});
 const newHero=hp=>({y:0,vy:0,hp:hp??up.max,em:0,atk:0,len:.18,side:0,hit:true,def:0,cool:0,inv:0,air:0,sq:0,sh:SHIELDS[up.bou||0].cap});
 let run={clean:0,par:0,t:0,sp:false},toastT=0;
 function win(i){if(save.def.includes(i))return;save.def.push(i);save.bank+=150;save.ecl+=1;const t=DEFIS[i][2],n=save.def.length,r=RELIQ.findIndex(r=>r[2]===n);store();SFX.up();
  $('toast').innerHTML=`<img src="img/m${i}.webp" alt=""><div><b>Défi réussi : ${DEFIS[i][0]}</b>150 gouttes, 1 éclat${t?', tenue '+TENUES[t][0]:''}${r>0?', relique '+RELIQ[r][0]:''}</div>`;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),4200)}
 const TYPES={bloc:{h:58,k:1},dur:{h:66,k:2.3},piege:{h:56,k:1.3},pile:{h:52,k:.8},boss:{h:236,k:17}};
-function block(k){const t=TYPES[k],m=10*(1+(wave-1)*.26)*(1+save.ren*.35)*t.k;return{k,h:t.h,hp:m,max:m,seed:rnd(0,99),off:rnd(-9,9),fl:0,armor:k==='piege'}}
+function block(k){const t=TYPES[k],m=10*(1+(wave-1)*.26)*(1+save.ren*.45*Math.min(1,wave/15))*1.085**Math.max(0,wave-15)*t.k;return{k,h:t.h,hp:m,max:m,seed:rnd(0,99),off:rnd(-9,9),fl:0,armor:k==='piege'}}
 function setWave(n){
  wave=n;stack=[];run.t=0;run.sp=false;const B=SHIELDS[up.bou||0];if(B.regen&&n%B.regen===0)hero.sh=B.cap;const boss=n%3===0,N=boss?5:Math.min(24,7+n*2);
  for(let i=0;i<N;i++){const r=Math.random();stack.push(block(i&&r<.1?'pile':n>1&&i&&r<.1+Math.min(.3,n*.05)?'dur':n>2&&i&&r>.84?'piege':'bloc'))}
@@ -231,7 +231,7 @@ function step(dt){
  run.t+=dt;const h=hero;for(const k of['atk','def','cool','inv'])h[k]=Math.max(0,h[k]-dt);h.sq*=Math.pow(.002,dt);
  comboT-=dt;if(comboT<0){combo=0;tier=0}if(keys.atk&&!h.atk)press('atk');
  h.vy-=1450*dt;h.y+=h.vy*dt;if(h.y<=0){if(h.vy<-200)h.sq=-.28;h.y=0;h.vy=0;h.air=0}
- const sl=save.rel===2?.88:1;sv=Math.max(sv-(230+wave*6)*D().g*sl*dt,-(170+Math.min(220,wave*11))*D().g*sl);
+ const sl=save.rel===2?.88:1,late=Math.max(0,wave-15);sv=Math.max(sv-(230+wave*6+late*12)*D().g*sl*dt,-(170+Math.min(220,wave*11)+late*11)*D().g*sl);
  const b=stack[0];if(b){b.fl=Math.max(0,b.fl-dt);
   if(b.k==='boss'&&bottom<520){slam-=dt;if(slam<0){sv=-600*D().g;slam=rnd(2.2,3.4)}}
   bottom+=sv*dt;const gap=bottom-(h.y+HEAD);
@@ -358,7 +358,7 @@ function rack(k){const L=k?SHIELDS:SWORDS,own=k?save.boucliers:save.armes,cur=k?
 const gainE=()=>3+save.ren+Math.floor(Math.max(0,save.maxW-LAST)/3);
 function temple(){mode='menu';hero=null;stack=[];const can=save.maxW>=LAST;panel('Renaissance',`Renaissance ${save.ren}. Tu as ${save.ecl} éclat${save.ecl>1?'s':''}.`,[[can?'Renaître':'Renaître (bloqué)',can?`Gagne ${gainE()} éclats. Va plus loin pour en gagner plus`:`Brise l'étage ${LAST} pour renaître`,confirmR,can,!can,'img/u8.webp'],
  ...SKILLS.map(([k,n,d,m,c])=>{const l=sk(k),p=c(l),full=l>=m;return[`${n} ${l}/${m}`,full?'Au maximum':`${d}, ${p} éclat${p>1?'s':''}`,()=>{save.ecl-=p;save.sk[k]=l+1;store();SFX.up();temple()},!full&&save.ecl>=p,full||save.ecl<p]}),['Retour','',()=>menu()]])}
-function confirmR(){panel('Renaître ?',`Tu gagnes ${gainE()} éclats, et 25 % de gouttes en plus pour toujours. Les blocs deviennent plus solides.\n\nTu perds : gouttes, bonus permanents, armes et boucliers classiques.\nTu gardes : compétences, équipement légendaire, défis, tenues, records.`,[['Renaître maintenant','',()=>{save.ecl+=gainE();save.ren++;if(save.ren>2)win(7);save.maxW=0;save.bank=save.force=save.vie=save.energie=0;const keep=(L,a)=>a.filter(i=>!i||L[i].ren);save.armes=keep(SWORDS,save.armes);save.boucliers=keep(SHIELDS,save.boucliers);save.arme=Math.max(...save.armes);save.bouclier=Math.max(...save.boucliers);store();flash=.2;SFX.sp();setTimeout(SFX.up,300);temple()},true],['Pas encore','',temple]])}
+function confirmR(){panel('Renaître ?',`Tu gagnes ${gainE()} éclats, et 25 % de gouttes en plus pour toujours. Tu démarres plus fort, mais les blocs deviennent plus solides en montant.\n\nTu perds : gouttes, bonus permanents, armes et boucliers classiques.\nTu gardes : compétences, équipement légendaire, défis, tenues, records.`,[['Renaître maintenant','',()=>{save.ecl+=gainE();save.ren++;if(save.ren>2)win(7);save.maxW=0;save.force=save.vie=save.energie=0;save.bank=Math.min(400,save.ren*100);const keep=(L,a)=>a.filter(i=>!i||L[i].ren);save.armes=keep(SWORDS,save.armes);save.boucliers=keep(SHIELDS,save.boucliers);save.arme=Math.max(...save.armes);save.bouclier=Math.max(...save.boucliers);store();flash=.2;SFX.sp();setTimeout(SFX.up,300);temple()},true],['Pas encore','',temple]])}
 function shop(){mode='menu';hero=null;stack=[];panel('Bonus',`Tu as ${Math.floor(save.bank)} gouttes d'encre.`,[...SHOP.map(([k,n,d,m,c])=>{const p=c*(save[k]+1),full=save[k]>=m;return[`${n} ${save[k]}/${m}`,full?'Au maximum':`${d}, ${p} gouttes`,()=>{save.bank-=p;save[k]++;store();SFX.up();shop()},!full&&save.bank>=p,full||save.bank<p]}),['Retour','',armory]])}
 function gameOver(){const old=save.best[diff]||0,rec=score>old;if(rec)save.best[diff]=score;save.bank+=earned;store();panel(rec?'Nouveau record':'À la ligne !',`Étage ${wave}, ${score} points en ${D().n}. Record : ${Math.max(old,score)}.\n+${Math.floor(earned)} gouttes d'encre.`,[['Rejouer','',()=>start(),true],['Armurerie','Dépenser tes gouttes',armory],['Menu','Difficulté, renaissance',()=>menu()]]);earned=0}
 const UPS=[['Bras de fer','+4 dégâts par coup',()=>up.dmg+=4],['Pansement','Rend une vie',()=>hero.hp++,()=>hero.hp<up.max],['Ressorts','Saut plus haut',()=>up.jump+=60],['Rebond','Un saut de plus en l\'air',()=>up.jumps++,()=>up.jumps<3],['Réflexe','Parade plus facile',()=>up.parry+=.06],['Concentration','Énergie plus rapide',()=>up.gain+=1.5]];
